@@ -1,0 +1,14 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 12px; font-size:22px;">⚠️ Stock bajo</h1>
+<p>Hola, {{ name }}. Un producto está por agotarse:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:14px;">
+  <tr><td style="padding:12px 16px;">
+    <div><strong>{{ product_name }}</strong></div>
+    <div style="color:#6b7280;">SKU: {{ sku }}</div>
+    <div style="margin-top:8px; font-size:18px; color:#b45309;">Quedan <strong>{{ stock_available }}</strong> unidades</div>
+    <div style="color:#6b7280;">(el mínimo recomendado es {{ threshold }})</div>
+  </td></tr>
+</table>
+<p>Te recomendamos <strong>reponer el stock</strong> desde el panel de administración.</p>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 12px; font-size:22px;">Hola, {{ name }}</h1>
+<p>Cancelamos tu pedido <strong>{{ code }}</strong>, como lo pediste.</p>
+<div style="margin:20px 0; padding:14px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534;">
+  💰 Te devolvimos <strong>${{ total }}</strong> a tu billetera de MercaTech.
+</div>
+<p>Esperamos verte pronto de nuevo.</p>
+{% endblock %}

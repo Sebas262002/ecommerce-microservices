@@ -1,0 +1,9 @@
+{% extends "_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 12px; font-size:22px;">Hola, {{ name }}</h1>
+<p>No pudimos procesar tu pedido <strong>{{ code }}</strong>.</p>
+<div style="margin:20px 0; padding:14px 16px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">
+  <strong>Motivo:</strong> {{ reason or "No se pudo completar la compra" }}
+</div>
+<p><strong>No se te cobró nada</strong> y los productos siguen disponibles en tu carrito para que lo intentes de nuevo.</p>
+{% endblock %}
