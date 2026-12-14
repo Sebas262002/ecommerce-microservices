@@ -251,7 +251,7 @@ Archivo: [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Se ejecuta solo
 |---|---|
 | **Lint** | `ruff` revisa el código Python (reglas en [`ruff.toml`](ruff.toml)) |
 | **Seguridad** | `bandit` busca código inseguro: inyección SQL, contraseñas en el código, `eval`... |
-| **Pruebas** | `pytest` + cobertura, por servicio (sin base de datos: usa mocks). Por ahora: user-service |
+| **Pruebas** | `pytest` + cobertura, por servicio (sin base de datos: usa mocks). Por ahora: user-service y order-service |
 | **SonarCloud** | Calidad, bugs, vulnerabilidades y cobertura, con Quality Gate (config: [`sonar-project.properties`](sonar-project.properties)) |
 | **Docker** | Construye la imagen de los 6 servicios en paralelo y comprueba que su código carga |
 

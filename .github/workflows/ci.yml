@@ -61,6 +61,7 @@ jobs:
       matrix:
         service:
           - user-service
+          - order-service
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
