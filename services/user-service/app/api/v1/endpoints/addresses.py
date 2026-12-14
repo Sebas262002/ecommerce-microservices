@@ -1,9 +1,3 @@
-"""
-Direcciones del usuario conectado: /api/v1/users/me/addresses
-
-Todos los endpoints usan get_current_user: cada cliente maneja SOLO sus direcciones.
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, status

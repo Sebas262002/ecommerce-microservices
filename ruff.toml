@@ -1,0 +1,41 @@
+# ============================================================
+#  Configuración de RUFF (lint de Python) para TODO el repo.
+# ============================================================
+# Lo usan tu PC y el pipeline (.github/workflows/ci.yml), así los dos revisan
+# EXACTAMENTE lo mismo. Equivale a la configuración de Checkstyle en Maven.
+#
+#   ruff check services          -> revisar
+#   ruff check services --fix    -> arreglar solo lo que se pueda arreglar automáticamente
+
+target-version = "py314"
+line-length = 120
+extend-exclude = ["**/.venv", "**/alembic/versions"]
+
+[lint]
+select = [
+  "E",   # errores de estilo (PEP 8)
+  "W",   # advertencias de estilo
+  "F",   # errores reales: imports sin usar, variables no definidas...
+  "I",   # imports ordenados
+  "B",   # bugs probables (bugbear)
+  "UP",  # sintaxis moderna de Python
+]
+ignore = [
+  # UP046 pide "class PageResponse[T](BaseModel)" en vez de "Generic[T]". Con Pydantic
+  # ese cambio puede alterar el comportamiento (ruff lo marca como "unsafe"): se mantiene Generic[T].
+  "UP046",
+]
+
+[lint.flake8-bugbear]
+# B008 avisa si se llama a una función en el valor por defecto de un parámetro.
+# En FastAPI eso es lo CORRECTO: así se declaran las dependencias, por ejemplo
+# db: Session = Depends(get_db). Se le indica a ruff que estas llamadas son válidas.
+extend-immutable-calls = [
+  "fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body",
+  "fastapi.Header", "fastapi.Cookie", "fastapi.Security",
+  "fastapi.params.Depends", "fastapi.params.Query",
+  "app.api.deps.require_role",
+]
+
+[lint.isort]
+known-first-party = ["app"]

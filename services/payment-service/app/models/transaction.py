@@ -7,10 +7,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-# Tipos de movimiento:
-RECARGA = "RECARGA"      # el cliente agrega saldo
-COBRO = "COBRO"          # se paga un pedido
-REEMBOLSO = "REEMBOLSO"  # se devuelve el dinero de un pedido
+RECARGA = "RECARGA"
+COBRO = "COBRO"
+REEMBOLSO = "REEMBOLSO"
 
 
 class Transaction(Base):
@@ -29,8 +28,8 @@ class Transaction(Base):
     wallet_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("wallets.id"), nullable=False)
     type: Mapped[str] = mapped_column(String(20), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    balance_after: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)  # saldo después
-    order_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # solo COBRO/REEMBOLSO
+    balance_after: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    order_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.sysutcdatetime()
     )

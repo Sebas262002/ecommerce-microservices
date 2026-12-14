@@ -12,7 +12,7 @@ Formato común de TODOS los eventos del sistema:
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 USER_REGISTERED = "user.registered"
@@ -22,7 +22,7 @@ def build_event(event_type: str, data: dict[str, Any]) -> dict[str, Any]:
     return {
         "event_id": str(uuid.uuid4()),
         "event_type": event_type,
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "occurred_at": datetime.now(UTC).isoformat(),
         "source": "user-service",
         "data": data,
     }

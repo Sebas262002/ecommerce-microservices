@@ -1,6 +1,10 @@
+import logging
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
 
 class AppException(Exception):
     """Base de todas las excepciones de negocio."""
@@ -124,7 +128,13 @@ async def app_exception_handler(_: Request, exc: AppException) -> JSONResponse:
 
 async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
     details = [
-        {"field": ".".join(str(p) for p in err["loc"] if p != "body"), "message": err["msg"]}
+        # JSON mal escrito: no hay un campo concreto, el problema es todo el cuerpo.
+        {"field": "body", "message": "El cuerpo no es un JSON válido"}
+        if err["type"] == "json_invalid"
+        else {
+            "field": ".".join(str(p) for p in err["loc"] if p != "body") or "body",
+            "message": err["msg"].removeprefix("Value error, "),
+        }
         for err in exc.errors()
     ]
     return JSONResponse(
@@ -133,6 +143,41 @@ async def validation_exception_handler(_: Request, exc: RequestValidationError) 
     )
 
 
+logger = logging.getLogger("uvicorn.error")
+
+_HTTP_ERRORS = {
+    404: ("NOT_FOUND", "La ruta no existe"),
+    405: ("METHOD_NOT_ALLOWED", "Método HTTP no permitido en esta ruta"),
+}
+
+
+async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """404 de ruta inexistente, 405... con el MISMO formato que el resto de errores."""
+    error_code, message = _HTTP_ERRORS.get(exc.status_code, ("HTTP_ERROR", str(exc.detail)))
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_error_body(error_code, message),
+        headers=getattr(exc, "headers", None),
+    )
+
+
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """
+    Red de seguridad para errores INESPERADOS (bugs): como @ExceptionHandler(Exception.class)
+    en un @ControllerAdvice de Spring.
+      - En el LOG queda todo el detalle (traza completa) para que el desarrollador lo arregle.
+      - Al CLIENTE solo le llega un mensaje genérico: nunca la traza ni detalles internos
+        (nombres de tablas, rutas de archivos...), que ayudarían a un atacante.
+    """
+    logger.exception("Error inesperado en %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content=_error_body("INTERNAL_ERROR", "Ocurrió un error inesperado. Intenta de nuevo más tarde."),
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppException, app_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)

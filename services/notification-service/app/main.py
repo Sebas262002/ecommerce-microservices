@@ -13,10 +13,8 @@ from app.messaging.consumer import consumer
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # AL ARRANCAR: empieza a escuchar RabbitMQ en segundo plano.
     consumer.start()
     yield
-    # AL APAGAR: deja de escuchar y cierra la conexión con user-service.
     consumer.stop()
     user_client.close()
 

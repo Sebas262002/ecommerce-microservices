@@ -26,7 +26,7 @@ class ProductPrice(BaseModel):
 
 class PricesResponse(BaseModel):
     items: list[ProductPrice]
-    missing: list[uuid.UUID]  # ids que no existen (order-service decide qué hacer)
+    missing: list[uuid.UUID]
 
 
 # ---------- RF-12: reservar ----------
@@ -60,6 +60,6 @@ class ReservationItemResponse(BaseModel):
 
 class ReservationResponse(BaseModel):
     order_id: uuid.UUID
-    status: str              # RESERVADA, CONFIRMADA o LIBERADA
-    expires_at: datetime     # hasta cuándo se mantiene si no se confirma
+    status: str
+    expires_at: datetime
     items: list[ReservationItemResponse]

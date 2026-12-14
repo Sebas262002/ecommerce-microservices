@@ -1,5 +1,7 @@
 # MercaTech · E-commerce con microservicios
 
+[![CI](https://github.com/Sebas262002/ecommerce-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebas262002/ecommerce-microservices/actions/workflows/ci.yml)
+
 Tienda online de tecnología construida con **microservicios en Python (FastAPI)**,
 **SQL Server**, **RabbitMQ** y un frontend en **Angular + PrimeNG**.
 
@@ -16,7 +18,7 @@ Tienda online de tecnología construida con **microservicios en Python (FastAPI)
 | **payment-service** | 8003 | Billetera de cada cliente: saldo, recargas, cobros y reembolsos |
 | **order-service** | 8004 | Carrito y pedidos (la **Saga** que coordina la compra) |
 | **notification-service** | 8005 | Correos automáticos (bienvenida, pedidos, stock bajo) a Mailpit |
-| api-gateway | 8000 | *(en construcción)* Puerta de entrada única |
+| **api-gateway** | 8000 | **Puerta de entrada única**: reparte cada petición al servicio correcto y nunca expone `/internal` |
 | **Frontend Angular** | 4200 | La tienda (repositorio aparte: `ecommerce-web`) |
 | **SQL Server** | 1433 | Base de datos (una base por microservicio) |
 | **RabbitMQ** | 5672 / 15672 | Mensajería entre microservicios (eventos) |
@@ -126,6 +128,26 @@ uvicorn app.main:app --reload --port 8005
 
 > Escucha RabbitMQ y manda los correos a **Mailpit**: ábrelo en http://localhost:8025 para verlos.
 
+### 🚪 api-gateway (8000)
+
+```cmd
+cd C:\Users\passisti\Videos\24112026\helpdesk-api\services\api-gateway
+.venv\Scripts\activate
+uvicorn app.main:app --reload --port 8000
+```
+
+> Con el gateway prendido, **Postman y Angular llaman solo a `http://localhost:8000`**.
+> El gateway reenvía cada ruta a su servicio:
+>
+> | Ruta | Servicio |
+> |---|---|
+> | `/api/v1/auth`, `/api/v1/users`, `/api/v1/admin/users` | user-service |
+> | `/api/v1/categories`, `/api/v1/products`, `/api/v1/admin/products` | product-service |
+> | `/api/v1/wallet` | payment-service |
+> | `/api/v1/cart`, `/api/v1/orders`, `/api/v1/admin/orders` | order-service |
+> | `/api/v1/admin/notifications` | notification-service |
+> | `/internal/...` | ❌ **404**: nunca se expone afuera |
+
 ---
 
 ## 3️⃣ Frontend Angular (4200)
@@ -149,8 +171,9 @@ ng serve
 
 ### Microservicios
 
-| Servicio | ¿Está vivo? | ¿Conecta a su base? | Documentación (Swagger) |
+| Servicio | ¿Está vivo? | ¿Está listo? | Documentación (Swagger) |
 |---|---|---|---|
+| **api-gateway** ⭐ | http://localhost:8000/health | http://localhost:8000/health/ready *(revisa los 5 servicios a la vez)* | — |
 | user-service | http://localhost:8001/health | http://localhost:8001/health/ready | http://localhost:8001/docs |
 | product-service | http://localhost:8002/health | http://localhost:8002/health/ready | http://localhost:8002/docs |
 | payment-service | http://localhost:8003/health | http://localhost:8003/health/ready | http://localhost:8003/docs |
@@ -196,10 +219,12 @@ ng serve
 6. payment-service   (8003)
 7. order-service     (8004)
 8. notification-service (8005)
-9. ng serve          (4200)
+9. api-gateway       (8000)
+10. ng serve         (4200)
 ```
 
-Total: **6 ventanas de CMD** (5 servicios + el frontend).
+Total: **7 ventanas de CMD** (6 servicios + el frontend).
+Para comprobar que todo está bien: http://localhost:8000/health/ready debe decir `"status": "ready"`.
 
 ---
 
@@ -218,6 +243,33 @@ Total: **6 ventanas de CMD** (5 servicios + el frontend).
 
 ---
 
+## 🔄 Pipeline (CI con GitHub Actions)
+
+Archivo: [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Se ejecuta solo en cada push y en cada Pull Request hacia `main`.
+
+| Etapa | Qué hace |
+|---|---|
+| **Lint** | `ruff` revisa el código Python (reglas en [`ruff.toml`](ruff.toml)) |
+| **Seguridad** | `bandit` busca código inseguro: inyección SQL, contraseñas en el código, `eval`... |
+| **Pruebas** | `pytest` + cobertura, por servicio (sin base de datos: usa mocks). Por ahora: user-service |
+| **SonarCloud** | Calidad, bugs, vulnerabilidades y cobertura, con Quality Gate (config: [`sonar-project.properties`](sonar-project.properties)) |
+| **Docker** | Construye la imagen de los 6 servicios en paralelo y comprueba que su código carga |
+
+Para revisar en tu PC lo mismo que revisa el pipeline:
+```cmd
+pip install ruff==0.17.6 bandit==1.9.4
+ruff check services                          :: lint
+ruff check services --fix                    :: arreglar lo que se pueda arreglar automáticamente
+bandit -r services/user-service/app          :: seguridad (repetir por cada servicio)
+```
+
+Pruebas unitarias de un servicio (dentro de su carpeta y con su `.venv` activado):
+```cmd
+pip install -r requirements-dev.txt
+pytest                      :: correr las pruebas
+pytest --cov=app            :: además, ver el % de código probado
+```
+
 ## 🔑 Primera vez en otra computadora
 
 1. Copia cada `.env.example` a `.env` (en la raíz y en cada servicio).
@@ -228,7 +280,7 @@ Total: **6 ventanas de CMD** (5 servicios + el frontend).
    .venv\Scripts\activate
    pip install -r requirements.txt
    ```
-   (repetir en product-service, payment-service, order-service y notification-service)
+   (repetir en product-service, payment-service, order-service, notification-service y api-gateway)
 3. Genera las claves del JWT (solo en user-service):
    ```cmd
    python scripts/generate_jwt_keys.py
@@ -237,3 +289,5 @@ Total: **6 ventanas de CMD** (5 servicios + el frontend).
    ```sql
    CREATE SEQUENCE dbo.order_code_seq AS BIGINT START WITH 1 INCREMENT BY 1;  -- en order_db
    ```
+   Y el catálogo de estados de pedido (textos, colores e íconos que muestra el front). Se ejecuta en `order_db`:
+   `services/order-service/scripts/001_order_statuses.sql`. Se puede correr varias veces sin problema.

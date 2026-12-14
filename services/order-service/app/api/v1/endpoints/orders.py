@@ -1,14 +1,3 @@
-"""
-Pedidos del cliente: /api/v1/orders
-
-  POST /checkout          -> confirma el carrito ejecutando la SAGA (RF-23)
-  GET  /me                -> mis pedidos (RF-24)
-  GET  /me/{id}           -> detalle de un pedido mío (RF-24)
-  POST /me/{id}/cancel    -> cancelar: reembolso + devolución de stock (RF-25)
-
-El cliente sale del token: nadie puede ver ni cancelar pedidos de otra persona.
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status

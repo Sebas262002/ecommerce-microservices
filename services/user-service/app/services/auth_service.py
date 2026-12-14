@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -18,13 +18,12 @@ from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 
-
 _DUMMY_HASH = hash_password("dummy-password-para-igualar-tiempos")
 
 
 def _utc_now() -> datetime:
     """Hora actual en UTC, sin zona (igual que guarda SQL Server con SYSUTCDATETIME())."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _minutes_until(moment: datetime, now: datetime) -> int:
@@ -46,7 +45,7 @@ class AuthService:
 
         user = User(
             email=email,
-            password_hash=hash_password(data.password),  # Regla 2: nunca en texto plano
+            password_hash=hash_password(data.password),
             full_name=data.full_name.strip(),
             phone=data.phone,
         )
@@ -56,10 +55,8 @@ class AuthService:
             self.db.commit()
         except IntegrityError:
             self.db.rollback()
-            raise EmailAlreadyExistsError()
+            raise EmailAlreadyExistsError() from None
 
-        # Se publica DESPUÉS del commit: solo avisamos de usuarios que de verdad quedaron guardados.
-        # notification-service lo escuchará para mandar el correo de bienvenida.
         publish_event(events.user_registered(user.id, user.email, user.full_name))
 
         return user
@@ -68,26 +65,20 @@ class AuthService:
     def login(self, data: LoginRequest) -> TokenResponse:
         user = self.users.get_by_email(data.email)
 
-        # 1. El email no existe: mismo mensaje y mismo tiempo que una contraseña mal.
-        #    (No hay cuenta que bloquear, así que no se cuenta nada.)
         if user is None:
             verify_password(data.password, _DUMMY_HASH)
             raise InvalidCredentialsError()
 
         now = _utc_now()
 
-        # 2. ¿Está bloqueada? Se rechaza SIN mirar la contraseña:
-        #    si no, un atacante podría seguir probando durante el bloqueo.
         if user.locked_until is not None and user.locked_until > now:
             raise AccountLockedError(_minutes_until(user.locked_until, now))
 
-        # 3. Contraseña incorrecta: suma un intento y, si llegó al límite, bloquea.
         if not verify_password(data.password, user.password_hash):
             if self._register_failed_attempt(user, now):
                 raise AccountLockedError(settings.login_lock_minutes)
             raise InvalidCredentialsError()
 
-        # 4. Contraseña correcta: si tenía intentos fallidos o un bloqueo vencido, se limpia.
         if user.failed_login_attempts or user.locked_until is not None:
             user.failed_login_attempts = 0
             user.locked_until = None
@@ -101,8 +92,6 @@ class AuthService:
 
     def _register_failed_attempt(self, user: User, now: datetime) -> bool:
         """Suma 1 intento fallido. Devuelve True si con este intento la cuenta quedó bloqueada."""
-        # "failed + 1" se calcula DENTRO de SQL Server (UPDATE ... SET x = x + 1), no en Python:
-        # así, si llegan 2 intentos al mismo tiempo, ninguno se pierde.
         user.failed_login_attempts = User.failed_login_attempts + 1
         self.db.flush()
         self.db.refresh(user)
@@ -110,7 +99,7 @@ class AuthService:
         locked = user.failed_login_attempts >= settings.login_max_attempts
         if locked:
             user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
-            user.failed_login_attempts = 0  # el contador empieza de cero después del bloqueo
+            user.failed_login_attempts = 0
 
         self.db.commit()
         return locked

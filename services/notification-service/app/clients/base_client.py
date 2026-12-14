@@ -23,7 +23,6 @@ class DownstreamError(Exception):
 class ServiceClient:
     def __init__(self, name: str, base_url: str) -> None:
         self.name = name
-        # Un solo httpx.Client por servicio: reutiliza las conexiones (connection pooling).
         self._http = httpx.Client(
             base_url=base_url,
             timeout=settings.http_timeout_seconds,
@@ -36,11 +35,11 @@ class ServiceClient:
             response = self._http.request(method, path, json=json)
         except httpx.TimeoutException:
             logger.warning("%s no respondió a tiempo (%s %s)", self.name, method, path)
-            raise ServiceUnavailableError(f"{self.name} no respondió a tiempo")
+            raise ServiceUnavailableError(f"{self.name} no respondió a tiempo") from None
         except httpx.TransportError:
             # Apagado, puerto cerrado, red caída...
             logger.warning("%s no está disponible (%s %s)", self.name, method, path)
-            raise ServiceUnavailableError(f"{self.name} no está disponible")
+            raise ServiceUnavailableError(f"{self.name} no está disponible") from None
 
         if response.status_code >= 500:
             logger.warning("%s respondió %s (%s %s)", self.name, response.status_code, method, path)

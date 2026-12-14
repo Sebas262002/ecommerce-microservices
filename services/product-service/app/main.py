@@ -15,10 +15,8 @@ from app.jobs import expire_reservations
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # AL ARRANCAR: inicia la tarea que libera reservas vencidas (cada minuto).
     task = asyncio.create_task(expire_reservations.run_forever())
     yield
-    # AL APAGAR: detiene la tarea limpiamente.
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
@@ -43,5 +41,4 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(api_router, prefix="/api/v1")
 
-# Endpoints INTERNOS (solo microservicios, con X-Service-Key). Fuera de /api: el gateway no los expone.
 app.include_router(internal_stock.router, prefix="/internal", tags=["internal"])

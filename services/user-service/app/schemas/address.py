@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class AddressCreate(BaseModel):
     """Body de POST /users/me/addresses."""
 
-    # str_strip_whitespace: quita espacios al inicio y al final ("  Casa " -> "Casa").
     model_config = ConfigDict(str_strip_whitespace=True)
 
     label: str = Field(min_length=1, max_length=50, examples=["Casa"])
@@ -37,7 +36,6 @@ class AddressUpdate(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def required_fields_not_null(cls, data):
-        # Puedes NO enviar 'city', pero si la envías no puede ser null (en la BD es obligatoria).
         if isinstance(data, dict):
             for field in ("label", "street", "city", "country"):
                 if field in data and data[field] is None:

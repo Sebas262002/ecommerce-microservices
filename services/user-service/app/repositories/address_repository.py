@@ -19,7 +19,6 @@ class AddressRepository:
         self.db = db
 
     def list_by_user(self, user_id: uuid.UUID) -> list[Address]:
-        # La principal primero; luego las más recientes.
         stmt = (
             select(Address)
             .where(Address.user_id == user_id)
@@ -55,8 +54,6 @@ class AddressRepository:
             .where(Address.user_id == user_id, Address.is_default == true())
             .values(is_default=False)
         )
-        # flush: se envía YA a SQL Server, antes de marcar la nueva principal.
-        # Si no, el índice único "una principal por usuario" vería 2 principales a la vez.
         self.db.flush()
 
     def create(self, address: Address) -> Address:

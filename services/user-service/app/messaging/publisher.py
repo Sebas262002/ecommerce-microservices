@@ -31,8 +31,6 @@ def publish_event(event: dict[str, Any]) -> bool:
         params = pika.URLParameters(settings.rabbitmq_url)
         params.socket_timeout = 5
 
-        # pika.Connection (pika 1.5+): conexión thread-safe. Al salir del "with" se cierra
-        # esperando a que el mensaje se haya enviado.
         with pika.Connection(params, timeout=5) as connection:
             channel = connection.channel()
             channel.exchange_declare(

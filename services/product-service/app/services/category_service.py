@@ -42,9 +42,8 @@ class CategoryService:
             self.categories.create(category)
             self.db.commit()
         except IntegrityError:
-            # Dos ADMIN crearon la misma categoría al mismo tiempo: el UNIQUE de la BD lo frena.
             self.db.rollback()
-            raise CategoryAlreadyExistsError()
+            raise CategoryAlreadyExistsError() from None
         return category
 
     def update(self, category_id: uuid.UUID, data: CategoryUpdate) -> Category:
@@ -64,7 +63,7 @@ class CategoryService:
             self.db.commit()
         except IntegrityError:
             self.db.rollback()
-            raise CategoryAlreadyExistsError()
+            raise CategoryAlreadyExistsError() from None
         self.db.refresh(category)
         return category
 

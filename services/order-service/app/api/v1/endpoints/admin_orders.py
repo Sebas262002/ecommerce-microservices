@@ -1,11 +1,3 @@
-"""
-Administración de pedidos (RF-26). SOLO ADMIN: /api/v1/admin/orders
-
-  GET   ""               -> todos los pedidos (filtro por estado y por código)
-  GET   /{id}            -> detalle de cualquier pedido
-  PATCH /{id}/status     -> marcar ENVIADO o ENTREGADO (publica order.shipped / order.delivered)
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Query

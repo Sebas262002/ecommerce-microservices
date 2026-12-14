@@ -1,23 +1,16 @@
 <!doctype html>
-<!--
-  Plantilla BASE de todos los correos (como un layout de Thymeleaf).
-  Cada correo "hereda" de esta y solo rellena el bloque "content".
-  (Ojo: dentro de un comentario HTML, Jinja IGUAL lee sus etiquetas: no escribirlas aquí.)
-  Los estilos van "en línea" (style="..."): Gmail y Outlook ignoran casi todo el CSS en <style>.
--->
+
 <html lang="es">
   <body style="margin:0; padding:0; background:#f3f4f6; font-family:Segoe UI, Arial, sans-serif; color:#1f2937;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6; padding:24px 12px;">
       <tr>
         <td align="center">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px; background:#ffffff; border-radius:12px; overflow:hidden;">
-            <!-- Encabezado con la marca -->
             <tr>
               <td style="background:linear-gradient(120deg,#4f46e5,#7c3aed); background-color:#4f46e5; padding:20px 28px;">
                 <span style="font-size:22px; font-weight:800; color:#ffffff;">🛍️ MercaTech</span>
               </td>
             </tr>
-            <!-- Contenido de cada correo -->
             <tr>
               <td style="padding:28px; font-size:15px; line-height:1.6;">
                 {% block content %}{% endblock %}

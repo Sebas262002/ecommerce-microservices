@@ -1,10 +1,3 @@
-"""
-Mi billetera: /api/v1/wallet/me   (RF-17 y RF-18)
-
-Cada usuario maneja SOLO su billetera: el id sale del token (nunca de la URL),
-así nadie puede ver ni recargar la billetera de otra persona.
-"""
-
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 

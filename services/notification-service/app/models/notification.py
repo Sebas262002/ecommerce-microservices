@@ -6,10 +6,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-# Estados de un correo:
-PENDIENTE = "PENDIENTE"  # se está intentando enviar
-ENVIADA = "ENVIADA"      # llegó al servidor de correo
-FALLIDA = "FALLIDA"      # falló 3 veces: queda para revisión
+PENDIENTE = "PENDIENTE"
+ENVIADA = "ENVIADA"
+FALLIDA = "FALLIDA"
 
 
 class Notification(Base):
@@ -20,7 +19,7 @@ class Notification(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid, primary_key=True, server_default=text("NEWSEQUENTIALID()")
     )
-    event_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)  # qué evento lo generó
+    event_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False)
     recipient_email: Mapped[str] = mapped_column(String(255), nullable=False)
     subject: Mapped[str] = mapped_column(String(200), nullable=False)

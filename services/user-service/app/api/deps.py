@@ -27,7 +27,7 @@ from app.repositories.user_repository import UserRepository
 # ============================================================
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     """
     Entrega una sesión de BD a cada endpoint y la cierra al terminar,
     aunque ocurra un error.
@@ -38,17 +38,8 @@ def get_db() -> Generator[Session, None, None]:
     finally:
         db.close()
 
-
-# ============================================================
 #  Autenticación (equivale al filtro JWT de Spring Security)
-# ============================================================
 
-# El token puede llegar de DOS formas:
-#   1. Header "Authorization: Bearer <token>"  -> Postman, apps móviles, otros sistemas.
-#   2. Cookie HttpOnly "access_token"           -> Angular (el navegador la envía sola).
-# auto_error=False → si falta, NO responde solo: lo manejamos nosotros para
-# devolver siempre 401 con nuestro formato de error.
-# Además hace que Swagger (/docs) muestre el botón "Authorize".
 bearer_scheme = HTTPBearer(auto_error=False)
 cookie_scheme = APIKeyCookie(name=settings.cookie_name, auto_error=False)
 
@@ -69,11 +60,11 @@ def get_token_payload(token: str = Depends(get_token)) -> dict[str, Any]:
     """Valida firma y expiración, y devuelve el contenido del token (sub, role, exp...)."""
     try:
         payload = decode_access_token(token)
-        uuid.UUID(payload["sub"])  # el "sub" debe ser un UUID válido
+        uuid.UUID(payload["sub"])
     except jwt.ExpiredSignatureError:
-        raise TokenExpiredError()
+        raise TokenExpiredError() from None
     except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise InvalidTokenError()
+        raise InvalidTokenError() from None
     return payload
 
 
@@ -87,8 +78,6 @@ def get_current_user(
     """
     user_id = uuid.UUID(payload["sub"])
 
-    # 3. ¿El usuario sigue existiendo y está activo?
-    #    (un ADMIN pudo desactivarlo después de que se emitió el token)
     user = UserRepository(db).get_by_id(user_id)
     if user is None:
         raise InvalidTokenError()
@@ -97,11 +86,7 @@ def get_current_user(
 
     return user
 
-
-# ============================================================
 #  Endpoints internos (/internal/**): solo otros microservicios
-# ============================================================
-
 
 def verify_service_key(
     x_service_key: str | None = Header(default=None, alias="X-Service-Key"),
@@ -110,8 +95,7 @@ def verify_service_key(
     Verifica el header "X-Service-Key" (la clave compartida entre microservicios).
     No es un JWT de usuario: identifica a un SISTEMA de confianza, no a una persona.
     """
-    # compare_digest compara en tiempo constante: no deja adivinar la clave
-    # midiendo cuánto tarda la respuesta (ataque de tiempo).
+
     if x_service_key is None or not secrets.compare_digest(
         x_service_key, settings.internal_api_key
     ):

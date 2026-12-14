@@ -15,7 +15,6 @@ from app.core.exceptions import register_exception_handlers
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
-    # AL APAGAR: cerramos las conexiones HTTP con los otros microservicios.
     for client in (user_client, product_client, payment_client):
         client.close()
 

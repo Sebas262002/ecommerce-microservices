@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.exceptions import (
     CategoryNotFoundError,
     InvalidPriceRangeError,
@@ -15,7 +16,7 @@ from app.models.product import Product
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.product_repository import ProductRepository
 from app.schemas.common import PageResponse
-from app.schemas.product import ProductCreate, ProductResponse, ProductUpdate
+from app.schemas.product import ProductAdminResponse, ProductCreate, ProductResponse, ProductUpdate
 
 
 class ProductService:
@@ -66,6 +67,38 @@ class ProductService:
             pages=math.ceil(total / size) if total else 0,
         )
 
+    def list_admin(
+        self,
+        page: int,
+        size: int,
+        category_id: uuid.UUID | None,
+        search: str | None,
+        status: str | None,
+        low_stock: bool,
+        sort: str,
+    ) -> PageResponse[ProductAdminResponse]:
+        """
+        Lista para el panel ADMIN: incluye desactivados y el detalle del stock.
+        status: "active" | "inactive" | None (todos). low_stock: solo los que tienen poco stock.
+        """
+        items, total = self.products.search(
+            offset=(page - 1) * size,
+            limit=size,
+            only_active=False,
+            category_id=category_id,
+            text=search.strip() if search else None,
+            sort=sort,
+            is_active={"active": True, "inactive": False}.get(status or ""),
+            low_stock_below=settings.low_stock_threshold if low_stock else None,
+        )
+        return PageResponse[ProductAdminResponse](
+            items=[ProductAdminResponse.model_validate(p) for p in items],
+            total=total,
+            page=page,
+            size=size,
+            pages=math.ceil(total / size) if total else 0,
+        )
+
     def get_public(self, product_id: uuid.UUID) -> Product:
         product = self.products.get_by_id(product_id)
         if product is None or not product.is_active:
@@ -92,7 +125,7 @@ class ProductService:
             self.db.commit()
         except IntegrityError:
             self.db.rollback()
-            raise ProductSkuAlreadyExistsError()
+            raise ProductSkuAlreadyExistsError() from None
         self.db.refresh(product)
         return product
 

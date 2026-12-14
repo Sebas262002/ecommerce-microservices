@@ -11,8 +11,8 @@ class PageResponse(BaseModel, Generic[T]):
     Sirve para cualquier lista: PageResponse[UserResponse], PageResponse[ProductResponse]...
     """
 
-    items: list[T]   # los elementos de ESTA página
-    total: int       # cuántos hay en total (en todas las páginas)
-    page: int        # página actual (empieza en 1)
-    size: int        # cuántos por página
-    pages: int       # cuántas páginas hay en total
+    items: list[T]
+    total: int
+    page: int
+    size: int
+    pages: int

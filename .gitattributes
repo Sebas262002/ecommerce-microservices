@@ -1,3 +1,1 @@
-# Los scripts de shell se ejecutan dentro de contenedores Linux:
-# deben tener finales de línea LF aunque se editen en Windows.
 *.sh text eol=lf

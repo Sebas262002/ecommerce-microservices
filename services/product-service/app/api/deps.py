@@ -1,10 +1,3 @@
-"""
-Dependencias compartidas por los endpoints (equivale a filtros/beans de Spring).
-
-DIFERENCIA con user-service: aquí NO hay tabla de usuarios. El usuario se arma
-SOLO con lo que dice el token (id y rol), que ya viene firmado por user-service.
-"""
-
 import secrets
 import uuid
 from collections.abc import Callable, Generator
@@ -15,6 +8,7 @@ from fastapi import Depends, Header
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.exceptions import (
     ForbiddenError,
     InvalidServiceKeyError,
@@ -22,16 +16,13 @@ from app.core.exceptions import (
     NotAuthenticatedError,
     TokenExpiredError,
 )
-from app.core.config import settings
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
 
-# ============================================================
 #  Base de datos
-# ============================================================
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     db = SessionLocal()
     try:
         yield db
@@ -39,12 +30,10 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-# ============================================================
 #  Autenticación con el JWT de user-service
-# ============================================================
 
-bearer_scheme = HTTPBearer(auto_error=False)                      # Postman / otros sistemas
-cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)  # Angular (cookie HttpOnly)
+bearer_scheme = HTTPBearer(auto_error=False)
+cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 
 @dataclass(frozen=True)
@@ -67,9 +56,9 @@ def get_current_user(
         payload = decode_access_token(token)
         return CurrentUser(id=uuid.UUID(payload["sub"]), role=payload["role"])
     except jwt.ExpiredSignatureError:
-        raise TokenExpiredError()
+        raise TokenExpiredError() from None
     except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise InvalidTokenError()
+        raise InvalidTokenError() from None
 
 
 def require_role(*roles: str) -> Callable[..., CurrentUser]:

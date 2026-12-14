@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import func, select, true, update
+from sqlalchemy import false, func, select, true, update
 from sqlalchemy.orm import Session
 
 from app.models.product import Product
@@ -38,11 +38,25 @@ class ProductRepository:
         max_price: Decimal | None = None,
         text: str | None = None,
         sort: str = "newest",
+        is_active: bool | None = None,
+        low_stock_below: int | None = None,
     ) -> tuple[list[Product], int]:
-        """Devuelve (productos de la página, total que cumple los filtros)."""
+        """
+        Devuelve (productos de la página, total que cumple los filtros).
+
+        Solo para el ADMIN (only_active=False):
+          - is_active: True = solo activos, False = solo desactivados, None = todos.
+          - low_stock_below: solo productos ACTIVOS con menos de N unidades disponibles.
+        """
         filters = []
         if only_active:
             filters.append(Product.is_active == true())  # SQL Server: "= 1", no "IS 1"
+        if is_active is not None:
+            filters.append(Product.is_active == (true() if is_active else false()))
+        if low_stock_below is not None:
+            filters.append(Product.is_active == true())
+            # disponible = total - reservado (calculado en SQL, no en Python)
+            filters.append(Product.stock_total - Product.stock_reserved < low_stock_below)
         if category_id is not None:
             filters.append(Product.category_id == category_id)
         if min_price is not None:

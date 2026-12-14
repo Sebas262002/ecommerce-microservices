@@ -1,12 +1,3 @@
-"""
-Verificación de JWT con RS256.
-
-notification-service NO crea tokens (no hay login aquí): solo VERIFICA los que creó
-user-service, usando la clave PÚBLICA. Con la pública se puede verificar una firma,
-pero es imposible fabricar un token nuevo. Por eso, aunque hackearan este servicio,
-no podrían crear tokens de ADMIN.
-"""
-
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -15,8 +6,8 @@ import jwt
 
 from app.core.config import settings
 
-JWT_ISSUER = "user-service"  # solo aceptamos tokens emitidos por user-service
-SERVICE_ROOT = Path(__file__).resolve().parents[2]  # carpeta services/notification-service
+JWT_ISSUER = "user-service"
+SERVICE_ROOT = Path(__file__).resolve().parents[2]
 
 
 @lru_cache
@@ -36,7 +27,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
     return jwt.decode(
         token,
         _public_key(),
-        algorithms=[settings.jwt_algorithm],  # lista fija: bloquea el truco "alg: none"
+        algorithms=[settings.jwt_algorithm],
         issuer=JWT_ISSUER,
         options={"require": ["sub", "exp", "iss"]},
     )

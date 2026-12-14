@@ -1,17 +1,8 @@
-"""
-Convierte cada EVENTO en uno o varios CORREOS y los envía.
-
-Reglas del enunciado:
-  1. IDEMPOTENTE por event_id: si el mismo evento llega dos veces, no se repite el correo.
-  2. Hasta 3 intentos por correo; si los 3 fallan, queda FALLIDA (para revisión).
-  3. Cada correo queda registrado en la tabla 'notifications' (a quién, asunto, estado).
-"""
-
 import logging
 import math
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -29,7 +20,7 @@ from app.services.email_service import Email
 
 logger = logging.getLogger("uvicorn.error")
 
-RETRY_DELAYS_SECONDS = [1, 3]  # espera entre el intento 1->2 y 2->3
+RETRY_DELAYS_SECONDS = [1, 3]
 
 
 class NotificationService:
@@ -50,14 +41,14 @@ class NotificationService:
 
         for email in self._build_emails(event_type, event["data"]):
             if self.repo.already_sent(event_id, email.to):
-                continue  # se envió en un intento anterior (el servicio se cayó a la mitad)
+                continue
             self._send_with_retries(event_id, event_type, email)
 
         try:
             self.repo.mark_processed(event_id, event_type)
             self.db.commit()
         except IntegrityError:
-            self.db.rollback()  # otra instancia lo marcó al mismo tiempo: no pasa nada
+            self.db.rollback()
 
     # ---------- Qué correo, para quién ----------
 
@@ -72,7 +63,6 @@ class NotificationService:
             ]
 
         if event_type == ev.PRODUCT_LOW_STOCK:
-            # A TODOS los ADMIN activos.
             subject = f"⚠️ Stock bajo: {data['name']}"
             text = f"Quedan {data['stock_available']} unidades de {data['name']} (SKU {data['sku']})."
             return [
@@ -91,7 +81,6 @@ class NotificationService:
         return []
 
     def _order_email(self, event_type: str, data: dict[str, Any]) -> list[Email]:
-        # Los eventos de pedidos traen el user_id: el email y el nombre se piden a user-service.
         customer = self.users.get_user(uuid.UUID(data["user_id"]))
         if customer is None:
             logger.warning("El cliente %s ya no existe: no se envía correo", data["user_id"])
@@ -100,12 +89,29 @@ class NotificationService:
         name, code, to = customer["full_name"], data["code"], customer["email"]
         ctx = {"name": name, "code": code, "total": data["total"], "items": data["items"], "reason": data.get("reason")}
 
+        # evento -> (plantilla HTML, asunto del correo, texto plano)
         templates = {
-            ev.ORDER_CONFIRMED: ("order_confirmed", f"Tu pedido {code} fue confirmado", f"Tu pedido {code} fue confirmado. Total: ${data['total']}."),
-            ev.ORDER_REJECTED: ("order_rejected", f"No pudimos procesar tu pedido {code}", f"Tu pedido {code} fue rechazado: {data.get('reason')}."),
-            ev.ORDER_CANCELLED: ("order_cancelled", f"Cancelamos tu pedido {code}", f"Cancelamos tu pedido {code} y te devolvimos ${data['total']}."),
+            ev.ORDER_CONFIRMED: (
+                "order_confirmed",
+                f"Tu pedido {code} fue confirmado",
+                f"Tu pedido {code} fue confirmado. Total: ${data['total']}.",
+            ),
+            ev.ORDER_REJECTED: (
+                "order_rejected",
+                f"No pudimos procesar tu pedido {code}",
+                f"Tu pedido {code} fue rechazado: {data.get('reason')}.",
+            ),
+            ev.ORDER_CANCELLED: (
+                "order_cancelled",
+                f"Cancelamos tu pedido {code}",
+                f"Cancelamos tu pedido {code} y te devolvimos ${data['total']}.",
+            ),
             ev.ORDER_SHIPPED: ("order_shipped", f"Tu pedido {code} va en camino 🚚", f"Tu pedido {code} fue enviado."),
-            ev.ORDER_DELIVERED: ("order_delivered", f"Tu pedido {code} fue entregado", f"Tu pedido {code} fue entregado."),
+            ev.ORDER_DELIVERED: (
+                "order_delivered",
+                f"Tu pedido {code} fue entregado",
+                f"Tu pedido {code} fue entregado.",
+            ),
         }
         if event_type not in templates:
             return []
@@ -132,7 +138,7 @@ class NotificationService:
             try:
                 email_service.send(email)
                 notification.status = ENVIADA
-                notification.sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                notification.sent_at = datetime.now(UTC).replace(tzinfo=None)
                 notification.last_error = None
                 self.db.commit()
                 logger.info("Correo '%s' enviado a %s", email.subject, email.to)

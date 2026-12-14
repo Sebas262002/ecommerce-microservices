@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Response, status
@@ -44,8 +44,6 @@ def login(
     service: AuthService = Depends(get_auth_service),
 ):
     result = service.login(data)
-    # Para Angular: el token viaja en una cookie HttpOnly (JavaScript no puede leerla).
-    # Para Postman/apps móviles: el token sigue viniendo en el JSON, como antes.
     set_auth_cookie(response, result.access_token)
     return result
 
@@ -60,10 +58,9 @@ def session(
     user: User = Depends(get_current_user),
     payload: dict[str, Any] = Depends(get_token_payload),
 ):
-    # Angular no puede leer la cookie, así que pregunta aquí (por ejemplo al recargar con F5).
     return SessionResponse(
         user=UserResponse.model_validate(user),
-        expires_at=datetime.fromtimestamp(payload["exp"], tz=timezone.utc),
+        expires_at=datetime.fromtimestamp(payload["exp"], tz=UTC),
     )
 
 
@@ -80,11 +77,9 @@ def renew(
 ):
     result = service.renew(user)
     set_auth_cookie(response, result.access_token)
-    # El token NUEVO solo va en la cookie, nunca en el JSON: así un script
-    # malicioso (XSS) no puede llamar a /renew para robarse un token.
     return SessionResponse(
         user=UserResponse.model_validate(user),
-        expires_at=datetime.now(timezone.utc) + timedelta(seconds=result.expires_in),
+        expires_at=datetime.now(UTC) + timedelta(seconds=result.expires_in),
     )
 
 
@@ -94,5 +89,4 @@ def renew(
     summary="Cerrar sesión (borra la cookie)",
 )
 def logout(response: Response):
-    # No pide token: cerrar sesión siempre funciona, aunque el token ya haya vencido.
     clear_auth_cookie(response)

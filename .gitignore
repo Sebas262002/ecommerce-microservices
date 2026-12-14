@@ -1,21 +1,21 @@
-# Entorno virtual
 venv/
 .venv/
 
-# Python
 __pycache__/
 *.pyc
 
-# Variables de entorno (NUNCA subir a git; sí se sube .env.example)
 .env
 
-# Claves para firmar JWT (RS256). Se generan con scripts/generate_jwt_keys.py
 *.pem
 keys/
 
-# Colección de Postman (solo uso local)
 postman/
 
-# IDE
 .vscode/
 .idea/
+
+# Reportes de pruebas
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/

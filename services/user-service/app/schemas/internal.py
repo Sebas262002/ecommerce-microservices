@@ -19,7 +19,7 @@ class InternalUserResponse(BaseModel):
     phone: str | None
     role: str
     is_active: bool
-    default_address: AddressResponse | None  # None = el cliente aún no tiene dirección
+    default_address: AddressResponse | None
 
 
 class InternalContactResponse(BaseModel):

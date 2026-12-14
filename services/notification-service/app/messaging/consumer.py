@@ -1,23 +1,3 @@
-"""
-Consumidor de RabbitMQ de notification-service (equivale al contenedor de @RabbitListener).
-
-    exchange "ecommerce.events" (topic)
-        │  routing keys: user.registered, order.*, product.low_stock
-        ▼
-    cola "notification-service.events"  (durable)
-        │  mensaje dañado -> cola de errores
-        ▼
-    cola "notification-service.events.dlq"
-
-Reglas:
-  - ACK MANUAL: el mensaje se borra de la cola solo cuando terminó de procesarse.
-  - Si user-service está caído (no sabemos a quién escribir): se ESPERA 5 s y el mensaje
-    vuelve a la cola para reintentarse. Un servicio caído es algo temporal: el correo
-    no se pierde.
-  - Mensaje dañado (no es JSON, faltan datos...): va a la cola de errores (DLQ).
-  - Si RabbitMQ se cae, se reconecta solo cada 5 segundos.
-"""
-
 import json
 import logging
 import threading
@@ -53,8 +33,9 @@ class EventConsumer:
         if self._connection is not None and self._connection.is_open:
             try:
                 self._connection.close()
-            except Exception:
-                pass
+            except Exception as e:
+                # Al apagar, que falle el cierre no es grave, pero se registra (nunca se ignora en silencio).
+                logger.debug("No se pudo cerrar la conexión con RabbitMQ: %s", e)
         if self._thread is not None:
             self._thread.join(timeout=10)
 

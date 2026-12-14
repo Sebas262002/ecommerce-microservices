@@ -1,10 +1,3 @@
-"""
-Endpoints INTERNOS de stock (RF-11 a RF-14). Solo para order-service.
-
-- Ruta: /internal/...  (fuera de /api: el api-gateway NUNCA la expone al público).
-- Seguridad: header "X-Service-Key" (la misma INTERNAL_API_KEY en todos los servicios).
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Response, status

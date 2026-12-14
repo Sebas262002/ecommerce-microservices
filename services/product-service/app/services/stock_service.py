@@ -13,7 +13,7 @@ NO se mueve dos veces.
 
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -42,7 +42,7 @@ logger = logging.getLogger("uvicorn.error")
 
 def _utc_now() -> datetime:
     """Hora UTC sin zona (igual que SYSUTCDATETIME() de SQL Server)."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class StockService:
@@ -50,10 +50,9 @@ class StockService:
         self.db = db
         self.repo = ReservationRepository(db)
 
-    # ---------- RF-11: precios actuales ----------
 
     def get_prices(self, product_ids: list[uuid.UUID]) -> PricesResponse:
-        unique_ids = list(dict.fromkeys(product_ids))  # quita repetidos manteniendo el orden
+        unique_ids = list(dict.fromkeys(product_ids))
         products = self.repo.get_products(unique_ids)
         found = {p.id for p in products}
         return PricesResponse(
@@ -61,7 +60,6 @@ class StockService:
             missing=[pid for pid in unique_ids if pid not in found],
         )
 
-    # ---------- RF-12: reservar (todo o nada) ----------
 
     def reserve(self, data: ReservationRequest) -> tuple[ReservationResponse, bool]:
         """Devuelve (reserva, creada_ahora). creada_ahora=False si ya existía (reintento)."""
@@ -71,8 +69,7 @@ class StockService:
 
         expires_at = _utc_now() + timedelta(minutes=settings.stock_reservation_ttl_minutes)
 
-        # Se reservan en orden de product_id: si dos pedidos piden los mismos productos,
-        # ambos bloquean las filas en el MISMO orden y no se quedan esperándose (deadlock).
+
         for item in sorted(data.items, key=lambda i: str(i.product_id)):
             if not self.repo.try_reserve(item.product_id, item.quantity):
                 # TODO O NADA: deshacemos también lo que ya se había reservado de este pedido.
@@ -92,8 +89,6 @@ class StockService:
         try:
             self.db.commit()
         except IntegrityError:
-            # El mismo pedido se reservó dos veces AL MISMO TIEMPO: el UNIQUE(order_id, product_id)
-            # frenó al segundo. Devolvemos la reserva que ganó.
             self.db.rollback()
             existing = self.repo.list_by_order(data.order_id)
             return self._same_reservation_or_conflict(existing, data), False
@@ -107,25 +102,22 @@ class StockService:
         statuses = {r.status for r in reservations}
 
         if statuses == {CONFIRMADA}:
-            return self._response(order_id)  # ya estaba confirmada (reintento): no se toca nada
+            return self._response(order_id)
         if LIBERADA in statuses:
             raise ReservationExpiredError()
 
-        # Si venció pero la tarea automática todavía no pasó, la liberamos aquí mismo.
         if any(r.expires_at < _utc_now() for r in reservations):
             self._release_all(reservations)
             self.db.commit()
             raise ReservationExpiredError()
 
         for r in reservations:
-            # Solo se confirma si SIGUE en RESERVADA (la tarea de vencimiento pudo ganar justo ahora).
             if not self.repo.change_status(r.id, RESERVADA, CONFIRMADA):
                 self.db.rollback()
                 raise ReservationExpiredError()
             self.repo.move_reserved_to_sold(r.product_id, r.quantity)
 
         self.db.commit()
-        # Después del commit: solo avisamos de ventas que de verdad quedaron guardadas.
         self._notify_low_stock(reservations)
         return self._response(order_id)
 
@@ -152,7 +144,7 @@ class StockService:
                 if r.status == RESERVADA and self.repo.change_status(r.id, RESERVADA, LIBERADA):
                     self.repo.unreserve(r.product_id, r.quantity)
                     released += 1
-            self.db.commit()  # un commit por pedido: si uno falla, los demás ya quedaron
+            self.db.commit()
         return released
 
     # ---------- RF-15: aviso de poco stock ----------
@@ -164,7 +156,7 @@ class StockService:
         no uno por cada venta mientras el stock sigue bajo.
         """
         threshold = settings.low_stock_threshold
-        self.db.expire_all()  # releemos el stock real después de la venta
+        self.db.expire_all()
         products = {p.id: p for p in self.repo.get_products([r.product_id for r in sold])}
 
         for r in sold:
@@ -172,7 +164,6 @@ class StockService:
             if p is None:
                 continue
             available_now = p.stock_available
-            # Antes de reservar este pedido había 'quantity' unidades más disponibles.
             available_before = available_now + r.quantity
             if available_now < threshold <= available_before:
                 publish_event(
@@ -213,7 +204,6 @@ class StockService:
         return f"No hay stock suficiente de '{p.name}': disponible {p.stock_available}, pedido {quantity}"
 
     def _response(self, order_id: uuid.UUID) -> ReservationResponse:
-        # Los UPDATE se hicieron directo en SQL: olvidamos lo que había en memoria y releemos.
         self.db.expire_all()
         reservations = self.repo.list_by_order(order_id)
         statuses = {r.status for r in reservations}

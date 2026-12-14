@@ -5,7 +5,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Dinero: Decimal con 2 decimales (nunca float: pierde centavos).
 MAX_TOPUP = Decimal("10000.00")
 Money = Annotated[Decimal, Field(gt=0, le=MAX_TOPUP, max_digits=12, decimal_places=2)]
 
@@ -32,8 +31,8 @@ class TransactionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    type: str                # RECARGA, COBRO o REEMBOLSO
+    type: str
     amount: Decimal
-    balance_after: Decimal   # saldo que quedó después de este movimiento
+    balance_after: Decimal
     order_id: uuid.UUID | None
     created_at: datetime

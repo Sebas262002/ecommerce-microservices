@@ -1,10 +1,3 @@
-"""
-Categorías: /api/v1/categories
-
-- Ver (GET)                     -> PÚBLICO: cualquiera, sin login.
-- Crear / editar / borrar       -> solo ADMIN (con el JWT que emitió user-service).
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, status

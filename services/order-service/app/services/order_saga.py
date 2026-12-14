@@ -75,7 +75,7 @@ class CheckoutSaga:
         except DownstreamError as e:
             # Sin stock: product-service no reservó NADA (todo o nada). No hay qué compensar.
             self._reject(order, e.message)
-            raise OrderRejectedError(status.HTTP_409_CONFLICT, "OUT_OF_STOCK", self._msg(order, e.message))
+            raise OrderRejectedError(status.HTTP_409_CONFLICT, "OUT_OF_STOCK", self._msg(order, e.message)) from e
         except ServiceUnavailableError:
             # No sabemos si alcanzó a reservar (timeout): liberamos por si acaso (es idempotente).
             self._compensate(order, "liberar stock", lambda: self.products.release(order.id))
@@ -84,7 +84,7 @@ class CheckoutSaga:
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 "SERVICE_UNAVAILABLE",
                 self._msg(order, "el catálogo no está disponible, intenta en unos minutos"),
-            )
+            ) from None
 
         # ---------- Paso 4: COBRAR ----------
         try:
@@ -94,7 +94,7 @@ class CheckoutSaga:
             self._compensate(order, "liberar stock", lambda: self.products.release(order.id))
             self._reject(order, e.message)
             code = "INSUFFICIENT_FUNDS" if e.status_code == 402 else e.error_code
-            raise OrderRejectedError(e.status_code, code, self._msg(order, e.message))
+            raise OrderRejectedError(e.status_code, code, self._msg(order, e.message)) from e
         except ServiceUnavailableError:
             # payment-service caído: devolvemos el stock. Si fue un timeout, pudo haber cobrado:
             # intentamos reembolsar por si acaso (si no hubo cobro, responde 404 y no pasa nada).
@@ -105,7 +105,7 @@ class CheckoutSaga:
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 "SERVICE_UNAVAILABLE",
                 self._msg(order, "el sistema de pagos no está disponible, intenta en unos minutos"),
-            )
+            ) from None
 
         # ---------- Paso 5: CONFIRMAR el stock ----------
         try:
@@ -121,7 +121,7 @@ class CheckoutSaga:
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 "SERVICE_UNAVAILABLE",
                 self._msg(order, "no se pudo completar la compra; se devolvió tu dinero"),
-            )
+            ) from e
 
         # ---------- Paso 6: ¡CONFIRMADO! ----------
         order.status = CONFIRMADO

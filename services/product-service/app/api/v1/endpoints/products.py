@@ -1,11 +1,3 @@
-"""
-Productos: /api/v1/products
-
-- Listar y ver detalle         -> PÚBLICO (sin login). Solo productos activos y stock disponible.
-- Crear, editar, desactivar    -> solo ADMIN.
-- Reponer stock (/restock)     -> solo ADMIN (RF-10).
-"""
-
 import uuid
 from decimal import Decimal
 from typing import Literal

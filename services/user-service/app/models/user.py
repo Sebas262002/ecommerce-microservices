@@ -32,21 +32,18 @@ class User(Base):
         server_default=text("'CLIENTE'"),
     )
 
-    # BIT
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
         server_default=text("1"),
     )
 
-    # --- Bloqueo por intentos fallidos ---
-    # Cuántas contraseñas mal SEGUIDAS lleva (vuelve a 0 con un login correcto).
+
     failed_login_attempts: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
         server_default=text("0"),
     )
-    # Hasta cuándo está bloqueada la cuenta (en UTC). NULL = no está bloqueada.
     locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -58,7 +55,7 @@ class User(Base):
         DateTime,
         nullable=False,
         server_default=func.sysutcdatetime(),
-        onupdate=func.sysutcdatetime(), 
+        onupdate=func.sysutcdatetime(),
     )
 
     def __repr__(self) -> str:

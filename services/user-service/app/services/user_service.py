@@ -69,7 +69,6 @@ class UserService:
         return user
 
     def set_active(self, admin: User, user_id: uuid.UUID, is_active: bool) -> User:
-        # Regla: un ADMIN no puede desactivarse a sí mismo (se quedaría sin acceso).
         if admin.id == user_id:
             raise CannotChangeOwnStatusError()
 

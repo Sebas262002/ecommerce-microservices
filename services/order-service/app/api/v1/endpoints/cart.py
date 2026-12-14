@@ -1,9 +1,3 @@
-"""
-Mi carrito: /api/v1/cart   (RF-21 y RF-22)
-
-El usuario sale del token (nunca de la URL): cada uno ve y modifica SOLO su carrito.
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, status

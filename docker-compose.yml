@@ -27,8 +27,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
-      - "${RABBITMQ_PORT:-5672}:5672"            # AMQP (servicios)
-      - "${RABBITMQ_UI_PORT:-15672}:15672"       # Panel web
+      - "${RABBITMQ_PORT:-5672}:5672"            
+      - "${RABBITMQ_UI_PORT:-15672}:15672"       
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -42,12 +42,10 @@ services:
     container_name: ecommerce-mailpit
     restart: unless-stopped
     ports:
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"        # SMTP (notification-service)
-      - "${MAILPIT_UI_PORT:-8025}:8025"          # Bandeja de entrada web
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"        
+      - "${MAILPIT_UI_PORT:-8025}:8025"          
 
 volumes:
-  # Volumen creado con 'docker run -v sqlserver_data:...'.
-  # 'external' hace que compose reutilice ese volumen (y sus datos) en vez de crear uno nuevo.
   sqlserver_data:
     external: true
   rabbitmq_data:
