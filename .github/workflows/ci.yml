@@ -65,6 +65,7 @@ jobs:
           - product-service
           - payment-service
           - notification-service
+          - api-gateway
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
