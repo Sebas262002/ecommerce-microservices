@@ -3,24 +3,32 @@
 # ============================================================
 # Construir (desde esta carpeta):  docker build -t mercatech/api-gateway .
 #
-# Los SECRETOS NO van dentro de la imagen (.dockerignore excluye .env y keys/).
-# Se pasan al levantar el contenedor: variables de entorno y volumen con las claves.
+# Los SECRETOS NO van dentro de la imagen: se copia SOLO la carpeta app/
+# (y .dockerignore excluye .env y keys/ por si acaso). Se pasan al levantar el
+# contenedor: variables de entorno y un volumen con las claves.
 # (Equivale al Dockerfile de un .jar de Spring Boot: FROM eclipse-temurin + java -jar.)
 
 FROM python:3.14-slim
 
 # Python sin archivos .pyc, logs al instante (sin buffer) y pip sin caché.
-ENV PYTHONDONTWRITEBYTECODE=1     PYTHONUNBUFFERED=1     PIP_NO_CACHE_DIR=1     PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
-# 1) Primero SOLO requirements.txt: si el código cambia pero las librerías no,
+# 1) Primero SOLO las dependencias: si el código cambia pero las librerías no,
 #    Docker reutiliza esta capa y el build es mucho más rápido.
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+#    Seguridad de la cadena de suministro:
+#      requirements.lock  -> versiones EXACTAS (no "la última que haya")
+#      --require-hashes   -> cada paquete debe coincidir con su hash (no fue alterado)
+#      --only-binary      -> solo paquetes ya compilados (wheels): no ejecuta scripts de instalación
+COPY requirements.lock .
+RUN pip install --require-hashes --only-binary=:all: -r requirements.lock
 
-# 2) Después el código.
-COPY . .
+# 2) Después el código: SOLO lo que el servicio necesita para correr (nada de .env, tests, etc.).
+COPY app ./app
 
 # Seguridad: el contenedor NO corre como root.
 RUN useradd --create-home --uid 10001 appuser
@@ -29,6 +37,7 @@ USER appuser
 EXPOSE 8000
 
 # Docker revisa cada 30 s que el servicio responda en /health.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)" || exit 1
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

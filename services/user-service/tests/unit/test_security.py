@@ -34,7 +34,12 @@ def test_hash_no_guarda_la_contrasena_en_texto_plano():
 
 def test_la_misma_contrasena_genera_hashes_distintos():
     # bcrypt usa una "sal" aleatoria: dos usuarios con la misma clave tienen hashes diferentes.
-    assert hash_password("Segura123!") != hash_password("Segura123!")
+    hash_usuario_1 = hash_password("Segura123!")
+    hash_usuario_2 = hash_password("Segura123!")
+
+    assert hash_usuario_1 != hash_usuario_2
+    assert verify_password("Segura123!", hash_usuario_1)
+    assert verify_password("Segura123!", hash_usuario_2)
 
 
 def test_verify_acepta_la_contrasena_correcta():
