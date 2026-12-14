@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ class OrderRepository:
         al mismo tiempo (a diferencia de "contar los pedidos y sumar 1").
         """
         number = self.db.execute(text("SELECT NEXT VALUE FOR dbo.order_code_seq")).scalar_one()
-        year = datetime.now(timezone.utc).year
+        year = datetime.now(UTC).year
         return f"ORD-{year}-{number:06d}"
 
     def add(self, order: Order) -> Order:

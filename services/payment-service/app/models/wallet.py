@@ -19,9 +19,7 @@ class Wallet(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid, primary_key=True, server_default=text("NEWSEQUENTIALID()")
     )
-    # user_id viene de user-service: NO es FK (cada microservicio tiene su propia BD).
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, unique=True, nullable=False)
-    # Dinero: DECIMAL(12,2) -> Decimal en Python, nunca float.
     balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.sysutcdatetime()

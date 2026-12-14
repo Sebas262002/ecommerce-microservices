@@ -1,0 +1,23 @@
+# Lo que NUNCA debe entrar a la imagen Docker.
+# --- Secretos ---
+.env
+.env.*
+!.env.example
+keys/
+*.pem
+# --- Entorno local y basura ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# --- No se necesitan para ejecutar el servicio ---
+tests/
+Dockerfile
+.dockerignore
+README.md
+requirements-dev.txt
+pytest.ini
+coverage.xml

@@ -1,5 +1,3 @@
-"""DTOs de los endpoints INTERNOS de pagos (los usa order-service)."""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal

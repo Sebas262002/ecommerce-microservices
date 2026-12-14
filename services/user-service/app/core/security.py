@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -9,8 +9,7 @@ import jwt
 
 from app.core.config import settings
 
-
-BCRYPT_MAX_BYTES = 72  
+BCRYPT_MAX_BYTES = 72
 
 
 def hash_password(password: str) -> str:
@@ -30,14 +29,11 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 # ============================================================
-#  JWT con RS256
-#  - Se FIRMA con la clave PRIVADA (solo user-service la tiene).
-#  - Se VERIFICA con la clave PÚBLICA (la tendrán todos los microservicios).
-#  Así, aunque hackeen otro microservicio, NO pueden fabricar tokens.
+#  JWT
 # ============================================================
 
-JWT_ISSUER = "user-service"  # "iss": quién emitió el token
-SERVICE_ROOT = Path(__file__).resolve().parents[2]  # carpeta services/user-service
+JWT_ISSUER = "user-service"
+SERVICE_ROOT = Path(__file__).resolve().parents[2]
 
 
 @lru_cache
@@ -55,10 +51,10 @@ def _read_key(path: str) -> str:
 
 def create_access_token(user_id: uuid.UUID, role: str) -> tuple[str, int]:
     expires_in = settings.jwt_access_token_expire_minutes * 60
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     payload: dict[str, Any] = {
-        "sub": str(user_id),                          # a quién pertenece el token
+        "sub": str(user_id),
         "role": role,
         "iss": JWT_ISSUER,
         "iat": now,
@@ -73,8 +69,6 @@ def decode_access_token(token: str) -> dict[str, Any]:
     return jwt.decode(
         token,
         _read_key(settings.jwt_public_key_path),
-        # Lista FIJA de algoritmos: evita el ataque de mandar un token con "alg": "none"
-        # o firmado con otro algoritmo para engañar al servidor.
         algorithms=[settings.jwt_algorithm],
         issuer=JWT_ISSUER,
         options={"require": ["sub", "exp", "iss"]},

@@ -97,7 +97,7 @@ class OrderService:
             logger.error("Cancelación de %s incompleta: %s", order.code, e)
             raise ServiceUnavailableError(
                 "No se pudo completar la cancelación en este momento. Intenta de nuevo en unos minutos."
-            )
+            ) from e
 
         order.status = CANCELADO
         self.db.commit()

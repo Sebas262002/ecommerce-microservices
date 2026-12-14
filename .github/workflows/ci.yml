@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  push:                     
+  pull_request:             
+    branches: [main]
+  workflow_dispatch:        
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Instalar ruff
+        run: pip install ruff==0.17.6   
+
+      - name: Revisar el código
+        run: ruff check services --output-format=github
+
+
+  bandit:
+    name: Seguridad (Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Instalar Bandit
+        run: pip install bandit==1.9.4
+
+      - name: Analizar el código
+        run: bandit -r services/*/app services/*/scripts
+
+  tests:
+    name: Pruebas (${{ matrix.service }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - user-service
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.service }}/requirements*.txt
+
+      - name: Instalar la librería ODBC del sistema (la necesita pyodbc para importarse)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends unixodbc
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Ejecutar las pruebas
+        run: pytest --cov=app --cov-report=term --cov-report=xml
+
+      - name: Guardar el reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage-${{ matrix.service }}
+          path: services/${{ matrix.service }}/coverage.xml
+          if-no-files-found: ignore
+
+  sonar:
+    name: SonarCloud
+    needs: tests
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Avisar si falta configurar Sonar
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning::SonarCloud se saltó porque falta el secreto SONAR_TOKEN en GitHub."
+
+      - name: Descargar el código (con TODO el historial)
+        if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  
+
+      - name: Descargar los reportes de cobertura de la etapa de pruebas
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@v5
+        with:
+          pattern: coverage-*
+          path: coverage-reports
+
+      - name: Mostrar los reportes de cobertura encontrados
+        if: env.SONAR_TOKEN != ''
+        # Si Sonar marca 0% de cobertura, aquí se ve si los reportes llegaron y dónde quedaron.
+        run: find coverage-reports -name coverage.xml -print || echo "No se encontró ningún coverage.xml"
+
+      - name: Analizar con SonarCloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io
+
+  docker:
+    name: Docker (${{ matrix.service }})
+    needs: [lint, bandit, tests]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        
+      matrix:
+        service:
+          - api-gateway
+          - user-service
+          - product-service
+          - payment-service
+          - order-service
+          - notification-service
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Preparar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: services/${{ matrix.service }}
+          tags: mercatech/${{ matrix.service }}:ci
+          load: true            
+          push: false           
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Comprobar que el código carga dentro de la imagen
+        run: >
+          docker run --rm
+          --env-file services/${{ matrix.service }}/.env.example
+          mercatech/${{ matrix.service }}:ci
+          python -c "import app.main; print('${{ matrix.service }}: OK')"

@@ -17,19 +17,17 @@ class Address(Base):
         primary_key=True,
         server_default=text("NEWSEQUENTIALID()"),
     )
-    # ondelete="CASCADE": si se borra el usuario, se borran sus direcciones (igual que en la BD).
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
 
-    label: Mapped[str] = mapped_column(String(50), nullable=False)        # "Casa", "Oficina"...
+    label: Mapped[str] = mapped_column(String(50), nullable=False)
     street: Mapped[str] = mapped_column(String(200), nullable=False)
     city: Mapped[str] = mapped_column(String(100), nullable=False)
     state: Mapped[str | None] = mapped_column(String(100), nullable=True)
     postal_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     country: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    # Solo UNA dirección principal por usuario: lo garantiza el índice UX_addresses_one_default.
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
 
     created_at: Mapped[datetime] = mapped_column(

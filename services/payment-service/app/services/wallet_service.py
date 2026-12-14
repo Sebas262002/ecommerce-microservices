@@ -39,11 +39,9 @@ class WalletService:
             self.db.commit()
             return wallet, True
         except IntegrityError:
-            # Dos procesos la crearon AL MISMO TIEMPO: el UNIQUE(user_id) frenó al segundo.
             self.db.rollback()
             return self.wallets.get_by_user(user_id), False
 
-    # ---------- RF-17: saldo y movimientos ----------
 
     def get_my_wallet(self, user_id: uuid.UUID) -> Wallet:
         wallet, _ = self.ensure_wallet(user_id)
@@ -62,8 +60,6 @@ class WalletService:
             pages=math.ceil(total / size) if total else 0,
         )
 
-    # ---------- RF-18: recargar (simulado) ----------
-
     def top_up(self, user_id: uuid.UUID, amount: Decimal) -> Wallet:
         """
         Suma saldo y registra el movimiento RECARGA, en UNA sola transacción:
@@ -77,5 +73,5 @@ class WalletService:
         )
         self.db.commit()
 
-        self.db.refresh(wallet)  # trae el saldo y la fecha actualizados
+        self.db.refresh(wallet)
         return wallet

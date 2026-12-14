@@ -1,0 +1,9 @@
+# --- Web ---
+fastapi>=0.115
+uvicorn[standard]>=0.32
+
+# --- Configuración (.env) ---
+pydantic-settings>=2.6
+
+# --- Proxy: reenviar las peticiones a cada microservicio ---
+httpx>=0.27      # cliente HTTP asíncrono (como el WebClient de Spring Cloud Gateway)

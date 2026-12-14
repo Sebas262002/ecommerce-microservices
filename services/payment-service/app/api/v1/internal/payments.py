@@ -1,10 +1,3 @@
-"""
-Endpoints INTERNOS de pagos (RF-19 y RF-20). Solo para order-service.
-
-- Ruta: /internal/payments/...  (fuera de /api: el api-gateway NUNCA la expone).
-- Seguridad: header "X-Service-Key".
-"""
-
 import uuid
 
 from fastapi import APIRouter, Depends, Response, status

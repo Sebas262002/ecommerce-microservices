@@ -1,7 +1,3 @@
-"""
-Panel del ADMIN: ver los correos enviados y los FALLIDOS. /api/v1/admin/notifications
-"""
-
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query

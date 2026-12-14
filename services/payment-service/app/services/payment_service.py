@@ -1,16 +1,3 @@
-"""
-Cobros y reembolsos de pedidos (RF-19 y RF-20). Los usa order-service.
-
-Reglas:
-  1. Saldo insuficiente -> 402 y no se descuenta nada.
-  2. El saldo nunca queda negativo (UPDATE ... WHERE balance >= monto).
-  3. IDEMPOTENCIA: cobrar dos veces el mismo pedido NO descuenta dos veces.
-     El segundo intento devuelve el mismo cobro. Aunque lleguen al mismo tiempo,
-     el índice único (order_id, type) de la BD impide un segundo COBRO.
-  4. El reembolso devuelve EXACTAMENTE lo cobrado, y solo una vez.
-  5. Saldo + movimiento se guardan JUNTOS o ninguno (una sola transacción).
-"""
-
 import uuid
 from decimal import Decimal
 
@@ -31,7 +18,6 @@ class PaymentService:
         self.wallets = WalletRepository(db)
         self.transactions = TransactionRepository(db)
 
-    # ---------- RF-19: cobrar ----------
 
     def charge(
         self, order_id: uuid.UUID, user_id: uuid.UUID, amount: Decimal
@@ -63,15 +49,12 @@ class PaymentService:
             )
             self.db.commit()
         except IntegrityError:
-            # El MISMO pedido se cobró dos veces AL MISMO TIEMPO: el índice único frenó al
-            # segundo. El rollback deshace TAMBIÉN su descuento del saldo. Devolvemos el que ganó.
             self.db.rollback()
             existing = self.transactions.get_by_order(order_id, COBRO)
             return self._same_charge_or_conflict(existing, user_id, amount), False
 
         return self._to_response(tx, user_id), True
 
-    # ---------- RF-20: reembolsar ----------
 
     def refund(self, order_id: uuid.UUID) -> tuple[PaymentResponse, bool]:
         """Devuelve (reembolso, reembolsado_ahora). Idempotente igual que el cobro."""
@@ -83,7 +66,7 @@ class PaymentService:
 
         existing = self.transactions.get_by_order(order_id, REEMBOLSO)
         if existing is not None:
-            return self._to_response(existing, wallet.user_id), False  # ya estaba reembolsado
+            return self._to_response(existing, wallet.user_id), False
 
         new_balance = self.wallets.add_balance(wallet.id, charge.amount)
         try:
@@ -91,14 +74,14 @@ class PaymentService:
                 Transaction(
                     wallet_id=wallet.id,
                     type=REEMBOLSO,
-                    amount=charge.amount,  # EXACTAMENTE lo cobrado
+                    amount=charge.amount,
                     balance_after=new_balance,
                     order_id=order_id,
                 )
             )
             self.db.commit()
         except IntegrityError:
-            self.db.rollback()  # otro reembolso simultáneo ganó: deshacemos el nuestro
+            self.db.rollback()
             existing = self.transactions.get_by_order(order_id, REEMBOLSO)
             return self._to_response(existing, wallet.user_id), False
 

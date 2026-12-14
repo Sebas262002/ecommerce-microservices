@@ -6,7 +6,7 @@ notification-service los escuchará para mandar los correos al cliente.
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.models.order import Order
@@ -22,7 +22,7 @@ def build_event(event_type: str, data: dict[str, Any]) -> dict[str, Any]:
     return {
         "event_id": str(uuid.uuid4()),
         "event_type": event_type,
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "occurred_at": datetime.now(UTC).isoformat(),
         "source": "order-service",
         "data": data,
     }

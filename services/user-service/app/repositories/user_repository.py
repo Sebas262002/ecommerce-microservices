@@ -21,7 +21,6 @@ class UserRepository:
         return self.db.get(User, user_id)
 
     def get_by_email(self, email: str) -> User | None:
-        # Se compara en minúsculas para que "Ana@Test.com" y "ana@test.com" sean el mismo usuario.
         stmt = select(User).where(User.email == email.lower())
         return self.db.scalar(stmt)
 
@@ -44,7 +43,6 @@ class UserRepository:
 
         total = self.db.scalar(select(func.count()).select_from(User).where(*filters))
 
-        # SQL Server exige ORDER BY para poder usar OFFSET/FETCH (la paginación).
         stmt = (
             select(User)
             .where(*filters)
@@ -56,6 +54,6 @@ class UserRepository:
 
     def create(self, user: User) -> User:
         self.db.add(user)
-        self.db.flush()      # envía el INSERT (sin confirmar) para que SQL Server genere id y fechas
-        self.db.refresh(user)  # recarga esos valores generados en el objeto
+        self.db.flush()
+        self.db.refresh(user)
         return user

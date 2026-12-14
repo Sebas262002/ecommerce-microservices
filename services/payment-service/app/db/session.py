@@ -3,10 +3,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 
-# Conexión a payment_db con el usuario payment_svc (solo tiene permisos en SU base).
 engine = create_engine(
     settings.database_url,
-    pool_pre_ping=True,   # revisa que la conexión siga viva antes de usarla
+    pool_pre_ping=True,
     pool_size=5,
     max_overflow=10,
     echo=False,

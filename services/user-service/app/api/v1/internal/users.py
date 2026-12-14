@@ -18,14 +18,12 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.address import AddressResponse
 from app.schemas.internal import InternalContactResponse, InternalUserResponse
 
-# dependencies=[...] -> TODOS los endpoints de este router exigen la X-Service-Key.
 router = APIRouter(
     dependencies=[Depends(verify_service_key)],
     responses={401: {"description": "Falta o es inválida la X-Service-Key"}},
 )
 
 
-# Va ANTES de "/{user_id}": si no, FastAPI intentaría leer "admins" como si fuera un id.
 @router.get(
     "/admins",
     response_model=list[InternalContactResponse],
@@ -47,8 +45,6 @@ def get_user_for_service(user_id: uuid.UUID, db: Session = Depends(get_db)):
     if user is None:
         raise UserNotFoundError()
 
-    # Devolvemos el usuario aunque esté INACTIVO: es order-service quien decide
-    # qué hacer (por ejemplo, rechazar el pedido con 403). user-service solo informa.
     default_address = AddressRepository(db).get_default(user.id)
 
     return InternalUserResponse(

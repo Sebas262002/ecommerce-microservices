@@ -25,7 +25,7 @@ def seed_first_admin() -> None:
             email=email,
             password_hash=hash_password(settings.first_admin_password),
             full_name="Administrador",
-            role="ADMIN", 
+            role="ADMIN",
         )
 
         try:

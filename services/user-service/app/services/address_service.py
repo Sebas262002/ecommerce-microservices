@@ -43,10 +43,9 @@ class AddressService:
                 f"Alcanzaste el máximo de {MAX_ADDRESSES_PER_USER} direcciones"
             )
 
-        # Regla 2: si es la primera, es la principal aunque no lo pida.
         make_default = data.is_default or total == 0
         if make_default:
-            self.addresses.clear_default(user.id)  # regla 3
+            self.addresses.clear_default(user.id)
 
         address = Address(user_id=user.id, **data.model_dump(exclude={"is_default"}))
         address.is_default = make_default
@@ -59,7 +58,6 @@ class AddressService:
     def update(self, user: User, address_id: uuid.UUID, data: AddressUpdate) -> Address:
         address = self.get(user, address_id)
 
-        # exclude_unset: solo los campos que el cliente ENVIÓ (actualización parcial).
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(address, field, value)
 
@@ -70,8 +68,8 @@ class AddressService:
     def set_default(self, user: User, address_id: uuid.UUID) -> Address:
         address = self.get(user, address_id)
         if not address.is_default:
-            self.addresses.clear_default(user.id)  # primero quito la anterior...
-            address.is_default = True              # ...luego marco la nueva
+            self.addresses.clear_default(user.id)
+            address.is_default = True
             self.db.commit()
             self.db.refresh(address)
         return address
@@ -82,7 +80,6 @@ class AddressService:
 
         self.addresses.delete(address)
 
-        # Regla 4: si borró la principal, la más reciente de las que quedan pasa a serlo.
         if was_default:
             replacement = self.addresses.get_most_recent(user.id)
             if replacement is not None:

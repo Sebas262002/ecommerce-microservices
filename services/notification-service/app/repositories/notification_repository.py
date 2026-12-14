@@ -13,8 +13,6 @@ class NotificationRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    # ---------- Idempotencia ----------
-
     def is_processed(self, event_id: uuid.UUID) -> bool:
         return self.db.get(ProcessedEvent, event_id) is not None
 

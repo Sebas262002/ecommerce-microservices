@@ -1,0 +1,7 @@
+# Dependencias SOLO para desarrollo y pruebas (no van en la imagen Docker).
+# Instalar:  pip install -r requirements-dev.txt
+-r requirements.txt
+
+pytest>=8.4        # ejecuta las pruebas (equivale a JUnit)
+pytest-cov>=6.2    # mide la cobertura: qué % del código se prueba (equivale a JaCoCo)
+httpx2>=2.18       # lo necesita TestClient de FastAPI para llamar a los endpoints (equivale a MockMvc)

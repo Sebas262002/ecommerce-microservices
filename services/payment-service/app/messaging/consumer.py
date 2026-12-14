@@ -1,25 +1,3 @@
-"""
-Consumidor de RabbitMQ: escucha la cola de payment-service en segundo plano.
-Equivale al contenedor de @RabbitListener de Spring AMQP.
-
-Cómo queda armado en RabbitMQ:
-
-    exchange "ecommerce.events" (topic)
-        │  routing key "user.registered"
-        ▼
-    cola "payment-service.events"  (durable: sobrevive a reinicios)
-        │  si un mensaje falla -> se aparta a la cola de errores
-        ▼
-    cola "payment-service.events.dlq"  (dead letter queue, para revisarlo a mano)
-
-Reglas:
-  - ACK MANUAL: el mensaje se borra de la cola SOLO cuando el manejador terminó bien.
-    Si el servicio se cae a la mitad, RabbitMQ lo vuelve a entregar.
-  - Mensaje dañado o error al procesarlo: NACK sin reencolar -> va a la cola de errores
-    (así un mensaje "envenenado" no se reintenta infinitamente bloqueando a los demás).
-  - Si RabbitMQ se cae, se reconecta solo cada 5 segundos.
-"""
-
 import json
 import logging
 import threading
@@ -54,8 +32,9 @@ class EventConsumer:
         if self._connection is not None and self._connection.is_open:
             try:
                 self._connection.close()
-            except Exception:
-                pass
+            except Exception as e:
+                # Al apagar, que falle el cierre no es grave, pero se registra (nunca se ignora en silencio).
+                logger.debug("No se pudo cerrar la conexión con RabbitMQ: %s", e)
         if self._thread is not None:
             self._thread.join(timeout=10)
 
@@ -65,7 +44,6 @@ class EventConsumer:
         while not self._stopping.is_set():
             try:
                 self._connect_and_consume()
-                # Queda escuchando hasta que la conexión se cierre (o apaguemos el servicio).
                 self._connection_closed.wait()
             except Exception as exc:
                 logger.warning("RabbitMQ no disponible (%s). Reintento en %ss", exc, RECONNECT_SECONDS)
@@ -86,26 +64,21 @@ class EventConsumer:
         queue = settings.rabbitmq_queue
         dlq = f"{queue}.dlq"
 
-        # 1. El exchange donde publican todos los servicios.
         channel.exchange_declare(
             exchange=settings.rabbitmq_exchange, exchange_type="topic", durable=True
         )
-        # 2. La cola de errores (dead letter queue).
         channel.queue_declare(queue=dlq, durable=True)
-        # 3. La cola de este servicio: lo que falle se manda a la dlq.
         channel.queue_declare(
             queue=queue,
             durable=True,
             arguments={
-                "x-dead-letter-exchange": "",       # "" = exchange por defecto (usa el nombre de cola)
+                "x-dead-letter-exchange": "",
                 "x-dead-letter-routing-key": dlq,
             },
         )
-        # 4. Suscripción: "de ecommerce.events, quiero estos tipos de evento".
         for event_type in SUBSCRIBED_EVENTS:
             channel.queue_bind(queue=queue, exchange=settings.rabbitmq_exchange, routing_key=event_type)
 
-        # De a 10 mensajes a la vez como máximo (no acaparar la cola).
         channel.basic_qos(prefetch_count=10)
         channel.basic_consume(queue=queue, on_message_callback=self._on_message, auto_ack=False)
         logger.info("Escuchando la cola '%s' (eventos: %s)", queue, ", ".join(SUBSCRIBED_EVENTS))
@@ -126,7 +99,7 @@ class EventConsumer:
                 logger.info("Evento ignorado (no hay manejador): %s", event_type)
             else:
                 handler(event["data"])
-            channel.basic_ack(delivery_tag=method.delivery_tag)  # ✅ listo: se borra de la cola
+            channel.basic_ack(delivery_tag=method.delivery_tag)
         except Exception:
             logger.exception("Error procesando un mensaje: se manda a la cola de errores (DLQ)")
             channel.basic_nack(delivery_tag=method.delivery_tag, requeue=False)

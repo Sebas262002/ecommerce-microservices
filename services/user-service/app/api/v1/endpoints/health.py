@@ -21,5 +21,5 @@ def ready(db: Session = Depends(get_db)) -> dict:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Base de datos no disponible",
-        )
+        ) from None
     return {"status": "ok", "service": settings.app_name, "database": "ok"}

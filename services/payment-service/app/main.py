@@ -13,10 +13,8 @@ from app.messaging.consumer import consumer
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # AL ARRANCAR: empieza a escuchar RabbitMQ en segundo plano (no bloquea la API).
     consumer.start()
     yield
-    # AL APAGAR: deja de escuchar limpiamente.
     consumer.stop()
 
 
@@ -39,5 +37,4 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(api_router, prefix="/api/v1")
 
-# Endpoints INTERNOS (solo microservicios, con X-Service-Key). Fuera de /api: el gateway no los expone.
 app.include_router(internal_payments.router, prefix="/internal/payments", tags=["internal"])
