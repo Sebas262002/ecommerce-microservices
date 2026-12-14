@@ -63,6 +63,7 @@ jobs:
           - user-service
           - order-service
           - product-service
+          - payment-service
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
