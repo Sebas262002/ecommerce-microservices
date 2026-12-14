@@ -114,7 +114,12 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           pattern: coverage-*
-          path: coverage-reports   
+          path: coverage-reports
+
+      - name: Mostrar los reportes de cobertura encontrados
+        if: env.SONAR_TOKEN != ''
+        # Si Sonar marca 0% de cobertura, aquí se ve si los reportes llegaron y dónde quedaron.
+        run: find coverage-reports -name coverage.xml -print || echo "No se encontró ningún coverage.xml"
 
       - name: Analizar con SonarCloud
         if: env.SONAR_TOKEN != ''
