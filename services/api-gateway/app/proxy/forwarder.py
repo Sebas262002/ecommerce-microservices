@@ -14,6 +14,9 @@ logger = logging.getLogger("uvicorn.error")
 REQUEST_HEADERS_TO_DROP = {
     "host", "connection", "keep-alive", "content-length", "transfer-encoding",
     "te", "trailer", "upgrade", "proxy-connection", "origin",
+    # Las pone el GATEWAY (abajo). Si se copiaran las del cliente, llegarían duplicadas
+    # ("abc, abc") y un cliente podría colar un request_id inválido en los logs o inventarse su IP.
+    "x-request-id", "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host",
 }
 RESPONSE_HEADERS_TO_DROP = {
     "connection", "keep-alive", "content-length", "transfer-encoding", "content-encoding",
