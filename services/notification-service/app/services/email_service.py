@@ -26,7 +26,8 @@ class Email:
 
 
 def render(template: str, to: str, subject: str, text: str, **context: Any) -> Email:
-    html = _jinja.get_template(f"{template}.html").render(**context)
+    # El asunto también va al <title> del HTML (lo muestran algunos clientes de correo).
+    html = _jinja.get_template(f"{template}.html").render(**{"subject": subject, **context})
     return Email(to=to, subject=subject, html=html, text=text)
 
 

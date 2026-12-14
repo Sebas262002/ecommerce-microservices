@@ -118,10 +118,18 @@ jobs:
           pattern: coverage-*
           path: coverage-reports
 
-      - name: Mostrar los reportes de cobertura encontrados
+      - name: Poner cada reporte de cobertura en la carpeta de su servicio
         if: env.SONAR_TOKEN != ''
-        # Si Sonar marca 0% de cobertura, aquí se ve si los reportes llegaron y dónde quedaron.
-        run: find coverage-reports -name coverage.xml -print || echo "No se encontró ningún coverage.xml"
+        # Sonar analiza cada servicio como un MÓDULO aparte (ver sonar-project.properties)
+        # y busca el reporte en services/<servicio>/coverage.xml.
+        # Si Sonar marca 0% de cobertura, aquí se ve si los reportes llegaron.
+        run: |
+          for dir in coverage-reports/coverage-*; do
+            [ -d "$dir" ] || continue
+            service="${dir#coverage-reports/coverage-}"
+            cp "$dir/coverage.xml" "services/$service/coverage.xml"
+            echo "OK: services/$service/coverage.xml"
+          done
 
       - name: Analizar con SonarCloud
         if: env.SONAR_TOKEN != ''
